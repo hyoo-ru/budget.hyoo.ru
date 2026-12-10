@@ -33826,10 +33826,14 @@ var $;
 			const obj = new this.$.$giper_baza_status();
 			return obj;
 		}
+		info_page(next){
+			if(next !== undefined) return next;
+			return "https://page.hyoo.ru/#!=sy2u0y_9rb8zj";
+		}
 		Info(){
 			const obj = new this.$.$mol_frame();
 			(obj.title) = () => ("💨 Giper Encyclopedy");
-			(obj.uri) = () => ("https://page.hyoo.ru/#!=sy2u0y_9rb8zj");
+			(obj.uri) = (next) => ((this.info_page(next)));
 			return obj;
 		}
 		Glob(){
@@ -33870,6 +33874,7 @@ var $;
 	};
 	($mol_mem(($.$giper_baza_app.prototype), "Source"));
 	($mol_mem(($.$giper_baza_app.prototype), "Status"));
+	($mol_mem(($.$giper_baza_app.prototype), "info_page"));
 	($mol_mem(($.$giper_baza_app.prototype), "Info"));
 	($mol_mem(($.$giper_baza_app.prototype), "Glob"));
 	($mol_mem(($.$giper_baza_app.prototype), "Stat"));
@@ -33890,6 +33895,9 @@ var $;
             auto() {
                 this.$.$giper_baza_glob.home();
                 return [];
+            }
+            info_page(next) {
+                return this.$.$mol_state_arg.value('page', next) ?? super.info_page();
             }
         }
         __decorate([
