@@ -4955,6 +4955,9 @@ var $;
         write(options) {
             throw new Error('Not implemented');
         }
+        stat() {
+            throw new Error('Not implemented');
+        }
         read() {
             throw new Error('Not implemented');
         }
@@ -5011,7 +5014,10 @@ var $;
             return $node.fs.writeSync(this.descr(), buffer, offset, length, position);
         }
         truncate(size) {
-            $node.fs.ftruncateSync(this.descr());
+            $node.fs.ftruncateSync(this.descr(), size);
+        }
+        stat() {
+            return $mol_file_node_stat_convert($node.fs.fstatSync(this.descr()));
         }
         read() {
             return $mol_file_node_buffer_normalize($node.fs.readFileSync(this.descr()));
@@ -5507,7 +5513,7 @@ var $;
 "use strict";
 var $;
 (function ($) {
-    function stat_convert(stat) {
+    function $mol_file_node_stat_convert(stat) {
         if (!stat)
             return null;
         let type;
@@ -5528,6 +5534,7 @@ var $;
             created: stat.birthtimeMs || stat.ctimeMs,
         };
     }
+    $.$mol_file_node_stat_convert = $mol_file_node_stat_convert;
     function $mol_file_node_buffer_normalize(buf) {
         return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
     }
@@ -5608,7 +5615,7 @@ var $;
         }
         info(path) {
             try {
-                return stat_convert($node.fs.statSync(path));
+                return $mol_file_node_stat_convert($node.fs.statSync(path));
             }
             catch (error) {
                 if (this.$.$mol_fail_catch(error)) {
@@ -7248,7 +7255,13 @@ var $;
 (function ($) {
     let cache = null;
     function $mol_support_css_overflow_anchor() {
-        return cache ?? (cache = this.$mol_dom_context.CSS?.supports('overflow-anchor:auto') ?? false);
+        if (cache !== null)
+            return cache;
+        if (this.$mol_dom.navigator.platform === 'iPhone')
+            return cache = false;
+        if (this.$mol_dom.CSS?.supports('overflow-anchor:auto'))
+            return cache = true;
+        return false;
     }
     $.$mol_support_css_overflow_anchor = $mol_support_css_overflow_anchor;
 })($ || ($ = {}));
@@ -16487,7 +16500,7 @@ var $;
             let offset = this.offsets_ins.get(data[0].buffer);
             if (offset === undefined) {
                 offset = this.yym.offsets().get(data[0].buffer);
-                if (offset)
+                if (offset !== undefined)
                     return offset;
                 let size = data.reduce((sum, buf) => sum + buf.byteLength, 0);
                 size = Math.ceil(size / 8) * 8;
@@ -16507,17 +16520,22 @@ var $;
             let offset = this.offsets_del.get(data.buffer);
             if (offset === undefined) {
                 offset = this.yym.offsets().get(data.buffer);
-                if (!offset) {
+                if (offset === undefined) {
                     return $mol_fail(new Error('Try to free non saved', { cause: { data, size } }));
                 }
                 this.offsets_del.set(data.buffer, offset);
                 this.yym.pool().release(offset, size);
                 this.yym.offsets().delete(data.buffer);
             }
-            this.transaction.write({
-                buffer: new Uint8Array(size),
-                position: offset,
-            });
+            if (offset + size === this.transaction.stat().size) {
+                this.transaction.truncate(offset);
+            }
+            else {
+                this.transaction.write({
+                    buffer: new Uint8Array(size),
+                    position: offset,
+                });
+            }
         }
     }
     __decorate([
@@ -16645,7 +16663,10 @@ var $;
         units_save(diff) {
             this.store_init();
             this.store().atomic(side => {
-                for (const unit of diff.del) {
+                // free from end to start of file for its auto truncates
+                const offsets = this.store().offsets();
+                const reaping = diff.del.toSorted((a, b) => (offsets.get(b.buffer) ?? 0) - (offsets.get(a.buffer) ?? 0));
+                for (const unit of reaping) {
                     if (unit instanceof $giper_baza_unit_sand && unit.big()) {
                         side.free(unit, unit.byteLength + unit.size());
                     }
