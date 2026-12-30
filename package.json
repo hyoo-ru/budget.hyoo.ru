@@ -1,6 +1,6 @@
 {
   "name": "hyoo_budget_app",
-  "version": "0.0.20261229154132",
+  "version": "0.0.20261230145727",
   "exports": {
     "node": {
       "import": "./node.mjs",
